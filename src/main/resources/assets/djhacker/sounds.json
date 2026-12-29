@@ -1,0 +1,7 @@
+{
+  "big_brother": {
+    "sounds": [
+      { "name": "djhacker:big_brother", "stream": true }
+    ]
+  }
+}

@@ -1,0 +1,39 @@
+name: DJHacker
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'build'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Package NeoForge mod
+        run: |
+          sed -i 's/\r$//' gradlew
+          bash gradlew --no-daemon --no-configuration-cache -Dorg.gradle.jvmargs=-Xmx4G assemble --stacktrace
+      - name: Check mod entry point, metadata and sound
+        run: |
+          jars=(build/libs/djhacker-*.jar)
+          test "${#jars[@]}" -eq 1
+          for entry in com/djhacker/DjHacker.class META-INF/neoforge.mods.toml assets/djhacker/sounds.json assets/djhacker/sounds/big_brother.ogg; do
+            unzip -t "${jars[0]}" "$entry"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DJHacker-1.21.1-${{ github.sha }}
+          path: build/libs/djhacker-*.jar
+          if-no-files-found: error
