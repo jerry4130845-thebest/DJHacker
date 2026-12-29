@@ -146,6 +146,34 @@ public final class ClientRuntime {
             local("djhacker.command.failed"); return 0; // Never log the untrusted tail or exception data.
         }
     }
+    public int unreport(String tail) {
+        String name = tail.strip();
+        if (!AliasRules.standard().validUsername(name)) {
+            local("djhacker.unreport.usage"); return 0;
+        }
+        try {
+            refreshContext();
+            var current = context.get();
+            if (current.self().isEmpty()) { local("djhacker.command.no_player"); return 0; }
+            if (current.scope().isEmpty()) { local("djhacker.command.unknown_scope"); return 0; }
+            ScopeKey scope = current.scope().get();
+            var entries = book.snapshot().scopes().get(scope);
+            if (entries != null) {
+                var matches = entries.reports().stream().filter(r -> r.name().equalsIgnoreCase(name)).toList();
+                boolean pending = entries.pending().stream().anyMatch(r -> r.pendingName().equalsIgnoreCase(name));
+                if (matches.size() + (pending ? 1 : 0) > 1) {
+                    local("djhacker.unreport.ambiguous", name); return 0;
+                }
+                if (pending || !matches.isEmpty()) {
+                    remove(scope, matches.stream().findFirst().map(ReportBook.Bound::uuid), name);
+                    local("djhacker.unreport.removed", name); return 1;
+                }
+            }
+            local("djhacker.unreport.missing", name); return 0;
+        } catch (RuntimeException ex) {
+            local("djhacker.unreport.failed"); return 0;
+        }
+    }
     public void remove(ScopeKey fixedScope, Optional<UUID> uuid, String fixedName) {
         long before = book.snapshot().revision();
         if (uuid.isPresent()) book.removeBound(fixedScope, uuid.get()); else book.removePending(fixedScope, fixedName);

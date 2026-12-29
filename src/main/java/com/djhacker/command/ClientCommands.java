@@ -11,12 +11,16 @@ import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 
 /** Local execution and a separate exact-root completion privacy boundary. */
 public interface ClientCommands {
+    List<String> UNREPORT = List.of("unreport");
     void register(RegisterClientCommandsEvent event);
     static ClientCommands create(com.djhacker.client.ClientRuntime runtime, AliasRules.SessionAliases aliases) {
         return event -> {
             runtime.configureAliases();
-            List<String> frozen = aliases.forRegistration();
-            ReportCommandTree.registerForwarding(event.getDispatcher(), frozen, (source, tail) -> runtime.report(tail));
+            List<String> frozen = aliases.forRegistration().stream().filter(alias -> !UNREPORT.contains(alias)).toList();
+            if (!frozen.isEmpty()) {
+                ReportCommandTree.registerForwarding(event.getDispatcher(), frozen, (source, tail) -> runtime.report(tail));
+            }
+            ReportCommandTree.register(event.getDispatcher(), UNREPORT, (source, tail) -> runtime.unreport(tail));
         };
     }
     /** Local-only completion contract; input is the full command and cursor is explicit. */
@@ -64,14 +68,17 @@ public interface ClientCommands {
             this.localSuggestions = java.util.Objects.requireNonNull(localSuggestions);
         }
         public boolean guards(List<String> aliases) { return frozenAliases.equals(aliases); }
+        private boolean isLocal(String input) {
+            return AliasRules.isAliasRoot(input, frozenAliases) || AliasRules.isAliasRoot(input, UNREPORT);
+        }
         @Override public CompletableFuture<Suggestions> getCompletionSuggestions(ParseResults<S> parse) {
             String input = parse.getReader().getString();
-            if (AliasRules.isAliasRoot(input, frozenAliases)) return CompletableFuture.completedFuture(localSuggestions.suggest(input, input.length()));
+            if (isLocal(input)) return CompletableFuture.completedFuture(localSuggestions.suggest(input, input.length()));
             return original.getCompletionSuggestions(parse);
         }
         @Override public CompletableFuture<Suggestions> getCompletionSuggestions(ParseResults<S> parse, int cursor) {
             String input = parse.getReader().getString();
-            if (AliasRules.isAliasRoot(input, frozenAliases)) return CompletableFuture.completedFuture(localSuggestions.suggest(input, cursor));
+            if (isLocal(input)) return CompletableFuture.completedFuture(localSuggestions.suggest(input, cursor));
             return original.getCompletionSuggestions(parse, cursor);
         }
     }
