@@ -32,8 +32,8 @@ jobs:
           for entry in com/djhacker/DjHacker.class META-INF/neoforge.mods.toml assets/djhacker/sounds.json assets/djhacker/sounds/big_brother.ogg; do
             unzip -t "${jars[0]}" "$entry"
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
-          name: DJHacker-1.21.1-${{ github.sha }}
+          archive: false
           path: build/libs/djhacker-*.jar
           if-no-files-found: error
