@@ -73,7 +73,13 @@ public interface AliasRules {
             return new Result(List.copyOf(aliases), errors);
         }
         @Override public boolean validUsername(String name) {
-            return name != null && name.matches("[A-Za-z0-9_]{1,16}");
+            if (name == null || name.isEmpty() || name.length() > 16) return false;
+            for (int i = 0; i < name.length(); i++) {
+                char c = name.charAt(i);
+                if (!(c >= 'A' && c <= 'Z') && !(c >= 'a' && c <= 'z')
+                        && !(c >= '0' && c <= '9') && c != '_') return false;
+            }
+            return true;
         }
     }
 }
